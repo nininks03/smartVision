@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EchoVision API Tester</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+
+    header {
+      background: linear-gradient(135deg, #1e40af, #7c3aed);
+      padding: 24px 32px;
+      display: flex; align-items: center; gap: 16px;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 700; letter-spacing: 1px; }
+    header span { font-size: 0.9rem; opacity: 0.8; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 32px 16px; display: grid; gap: 24px; }
+
+    .card {
+      background: #1e293b; border-radius: 12px; padding: 24px;
+      border: 1px solid #334155;
+    }
+    .card h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+    .card .endpoint { font-size: 0.75rem; color: #94a3b8; margin-bottom: 20px; font-family: monospace; }
+
+    .badge { font-size: 0.65rem; padding: 2px 8px; border-radius: 999px; font-weight: 700; text-transform: uppercase; }
+    .badge-get  { background: #166534; color: #bbf7d0; }
+    .badge-post { background: #1e3a8a; color: #bfdbfe; }
+
+    label { display: block; font-size: 0.82rem; color: #94a3b8; margin-bottom: 6px; margin-top: 14px; }
+    input[type="file"], input[type="text"] {
+      width: 100%; padding: 9px 12px; background: #0f172a; border: 1px solid #334155;
+      border-radius: 8px; color: #e2e8f0; font-size: 0.85rem; outline: none;
+    }
+    input[type="file"]:focus, input[type="text"]:focus { border-color: #6366f1; }
+
+    .ref-list { display: grid; gap: 10px; margin-top: 8px; }
+    .ref-item {
+      display: grid; grid-template-columns: 1fr 2fr; gap: 8px; align-items: center;
+      background: #0f172a; border-radius: 8px; padding: 10px 12px; border: 1px solid #334155;
+    }
+    .ref-item input { margin-top: 0; }
+    .ref-item label { margin: 0; }
+
+    .btn {
+      margin-top: 18px; padding: 10px 24px; border: none; border-radius: 8px;
+      font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: opacity .15s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn-primary { background: #4f46e5; color: #fff; }
+    .btn-secondary { background: #0f172a; color: #94a3b8; border: 1px solid #334155; margin-left: 8px; }
+    .btn-add { background: #064e3b; color: #6ee7b7; font-size: 0.78rem; padding: 6px 14px; margin-top: 10px; }
+
+    .result-box {
+      margin-top: 16px; background: #0f172a; border-radius: 8px; padding: 16px;
+      font-size: 0.82rem; border: 1px solid #334155; min-height: 64px;
+    }
+    .result-box pre { white-space: pre-wrap; word-break: break-all; color: #a5f3fc; }
+    .result-box .matched  { color: #4ade80; font-weight: 700; font-size: 1rem; }
+    .result-box .no-match { color: #f87171; font-weight: 700; font-size: 1rem; }
+    .result-box .error    { color: #fbbf24; }
+
+    .preview-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+    .img-preview { border-radius: 8px; max-width: 160px; max-height: 160px; object-fit: cover; border: 1px solid #334155; }
+
+    .status-bar {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.78rem; color: #94a3b8; margin-top: 10px;
+    }
+    .spinner {
+      width: 14px; height: 14px; border: 2px solid #334155;
+      border-top-color: #6366f1; border-radius: 50%; animation: spin .7s linear infinite; display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .health-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .dot-ok  { background: #4ade80; }
+    .dot-err { background: #f87171; }
+    .dot-pending { background: #fbbf24; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    @media(max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+
+    /* ── Real-time styles ── */
+    .rt-wrap {
+      position: relative; border-radius: 10px; overflow: hidden;
+      background: #000; width: 100%; max-width: 560px;
+    }
+    .rt-wrap video  { width: 100%; display: block; border-radius: 10px; }
+    .rt-wrap canvas { display: none; }
+    .rt-overlay {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      padding: 12px 16px;
+      background: linear-gradient(transparent, rgba(0,0,0,.75));
+      font-size: 1rem; font-weight: 700; color: #fff;
+      pointer-events: none; min-height: 48px;
+    }
+    .rt-overlay .rt-name  { color: #4ade80; }
+    .rt-overlay .rt-nomatch { color: #f87171; }
+    .rt-overlay .rt-scanning { color: #fde68a; font-size:.85rem; font-weight:400; }
+    .rt-badge {
+      position: absolute; top: 10px; right: 10px;
+      background: rgba(0,0,0,.6); border-radius: 999px;
+      padding: 4px 12px; font-size: .72rem; color: #94a3b8;
+    }
+    .rt-badge.live { background: rgba(239,68,68,.8); color: #fff; }
+    .rt-ref-row {
+      display: grid; grid-template-columns: 1fr 2fr; gap: 8px;
+      align-items: center; background: #0f172a;
+      border-radius: 8px; padding: 10px 12px; border: 1px solid #334155;
+      margin-bottom: 8px;
+    }
+    .rt-ref-row input { margin-top: 0 !important; }
+    .btn-danger { background: #7f1d1d; color: #fca5a5; }
+    .btn-success { background: #14532d; color: #86efac; }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>👁 EchoVision API Tester</h1>
+    <span>Django AI Backend – Face Recognition &amp; Object Detection</span>
+  </div>
+  <div style="margin-left:auto; text-align:right;">
+    <div id="healthStatus" style="font-size:.85rem;">
+      <span class="health-dot dot-pending" id="healthDot"></span>
+      <span id="healthText">Checking server…</span>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ── Health Check ─────────────────────────────────────────────────── -->
+  <div class="card">
+    <h2><span class="badge badge-get">GET</span> Health Check</h2>
+    <div class="endpoint">/api/health/</div>
+    <button class="btn btn-primary" onclick="checkHealth()">Check Health</button>
+    <div class="result-box" id="healthResult"><span style="color:#475569">Click to ping the server.</span></div>
+  </div>
+
+  <div class="grid2">
+
+    <!-- ── Cache References ───────────────────────────────────────────── -->
+    <div class="card">
+      <h2><span class="badge badge-post">POST</span> Cache Reference Faces</h2>
+      <div class="endpoint">/api/face/cache-references/</div>
+
+      <div id="cacheRefList" class="ref-list">
+        <div class="ref-item">
+          <input type="text" placeholder="Name (e.g. Alice)" class="ref-name" />
+          <div>
+            <input type="file" accept="image/*" class="ref-img" onchange="previewRefImg(this)" />
+            <img class="img-preview ref-preview" style="display:none; margin-top:6px;" />
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-add" onclick="addRefRow()">+ Add Person</button>
+
+      <div style="display:flex; align-items:center;">
+        <button class="btn btn-primary" onclick="cacheReferences()">Upload &amp; Cache</button>
+        <div class="status-bar"><div class="spinner" id="cacheSpinner"></div></div>
+      </div>
+
+      <div class="result-box" id="cacheResult">
+        <span style="color:#475569">Cached key will appear here. Copy it for use below.</span>
+      </div>
+    </div>
+
+    <!-- ── Face Recognize ────────────────────────────────────────────── -->
+    <div class="card">
+      <h2><span class="badge badge-post">POST</span> Face Recognition</h2>
+      <div class="endpoint">/api/face/recognize/</div>
+
+      <label>Captured Face Image</label>
+      <input type="file" accept="image/*" id="capturedImg" onchange="previewImg(this,'capturedPreview')" />
+      <img id="capturedPreview" class="img-preview" style="display:none; margin-top:8px;" />
+
+      <label style="margin-top:14px;">Mode</label>
+      <div style="display:flex; gap:10px; margin-top:6px;">
+        <label style="margin:0; display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="radio" name="recogMode" value="cache" checked onchange="toggleRecogMode()" /> Use Cache Key
+        </label>
+        <label style="margin:0; display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="radio" name="recogMode" value="inline" onchange="toggleRecogMode()" /> Inline References
+        </label>
+      </div>
+
+      <div id="cacheKeySection">
+        <label>Cache Key (from Cache References above)</label>
+        <input type="text" id="cacheKeyInput" placeholder="Paste cache_key here…" />
+      </div>
+
+      <div id="inlineRefSection" style="display:none;">
+        <label>Reference Faces (inline)</label>
+        <div id="inlineRefList" class="ref-list">
+          <div class="ref-item">
+            <input type="text" placeholder="Name" class="iref-name" />
+            <input type="file" accept="image/*" class="iref-img" onchange="previewRefImg(this)" />
+          </div>
+        </div>
+        <button class="btn btn-add" onclick="addInlineRefRow()">+ Add Reference</button>
+      </div>
+
+      <div style="display:flex; align-items:center;">
+        <button class="btn btn-primary" onclick="recognizeFace()">Recognize</button>
+        <div class="status-bar"><div class="spinner" id="recognizeSpinner"></div></div>
+      </div>
+
+      <div class="result-box" id="recognizeResult">
+        <span style="color:#475569">Result will appear here.</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Real-Time Face Recognition ─────────────────────────────────────── -->
+  <div class="card">
+    <h2>🎥 Real-Time Face Recognition <span style="font-size:.7rem;color:#94a3b8;font-weight:400;margin-left:8px;">Webcam → API (every 2 s)</span></h2>
+    <div class="endpoint">/api/face/cache-references/ &nbsp;+&nbsp; /api/face/recognize/</div>
+
+    <div style="display:flex; gap:24px; flex-wrap:wrap;">
+
+      <!-- Left: camera feed -->
+      <div style="flex:1; min-width:280px;">
+        <div class="rt-wrap" id="rtWrap">
+          <video id="rtVideo" autoplay muted playsinline></video>
+          <canvas id="rtCanvas"></canvas>
+          <div class="rt-overlay" id="rtOverlay">
+            <span class="rt-scanning">Camera off</span>
+          </div>
+          <div class="rt-badge" id="rtBadge">IDLE</div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
+          <button class="btn btn-success" id="rtStartBtn" onclick="rtStart()">▶ Start</button>
+          <button class="btn btn-danger"  id="rtStopBtn"  onclick="rtStop()" disabled>■ Stop</button>
+          <div class="status-bar" style="margin-top:0">
+            <div class="spinner" id="rtSpinner"></div>
+            <span id="rtStatusMsg" style="font-size:.78rem; color:#94a3b8"></span>
+          </div>
+        </div>
+
+        <div class="result-box" id="rtResult" style="margin-top:14px;">
+          <span style="color:#475569">Start the camera and add reference faces to begin.</span>
+        </div>
+      </div>
+
+      <!-- Right: reference face setup -->
+      <div style="flex:1; min-width:260px;">
+        <label style="margin-top:0">Reference Faces <span style="color:#475569; font-size:.75rem">(used for matching)</span></label>
+        <div id="rtRefList">
+          <div class="rt-ref-row">
+            <input type="text" placeholder="Name" class="rt-ref-name" />
+            <input type="file" accept="image/*" class="rt-ref-file" onchange="rtPreviewRef(this)" />
+          </div>
+        </div>
+        <button class="btn btn-add" onclick="rtAddRef()" style="margin-top:8px">+ Add Person</button>
+
+        <div style="margin-top:14px;">
+          <label style="margin-top:0">Or use an existing Cache Key</label>
+          <input type="text" id="rtCacheKey" placeholder="Paste cache_key (optional)" />
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="rtCacheRefs()" style="margin-top:14px">Upload &amp; Cache Refs</button>
+        </div>
+        <div class="result-box" id="rtCacheResult" style="margin-top:12px;">
+          <span style="color:#475569">Cache references first, then start the camera.</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Object Detection ──────────────────────────────────────────────── -->
+  <div class="card">
+    <h2><span class="badge badge-post">POST</span> Object Detection</h2>
+    <div class="endpoint">/api/detect/objects/</div>
+
+    <label>Image</label>
+    <input type="file" accept="image/*" id="detectImg" onchange="previewImg(this,'detectPreview')" />
+    <img id="detectPreview" class="img-preview" style="display:none; margin-top:8px;" />
+
+    <div style="display:flex; align-items:center;">
+      <button class="btn btn-primary" onclick="detectObjects()">Detect Objects</button>
+      <div class="status-bar"><div class="spinner" id="detectSpinner"></div></div>
+    </div>
+
+    <div class="result-box" id="detectResult">
+      <span style="color:#475569">Detected objects will appear here.</span>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+  const BASE = '';   // same origin
+
+  // ── Health ────────────────────────────────────────────────────────────────
+  async function checkHealth() {
+    const box = document.getElementById('healthResult');
+    box.innerHTML = 'Pinging…';
+    try {
+      const r = await fetch(BASE + '/api/health/');
+      const d = await r.json();
+      box.innerHTML = `<pre>${JSON.stringify(d, null, 2)}</pre>`;
+      updateHealthDot(true);
+    } catch(e) {
+      box.innerHTML = `<span class="error">Error: ${e.message}</span>`;
+      updateHealthDot(false);
+    }
+  }
+
+  function updateHealthDot(ok) {
+    const dot  = document.getElementById('healthDot');
+    const text = document.getElementById('healthText');
+    dot.className  = 'health-dot ' + (ok ? 'dot-ok' : 'dot-err');
+    text.textContent = ok ? 'Server online' : 'Server offline';
+  }
+
+  // ── Cache References ──────────────────────────────────────────────────────
+  function addRefRow() {
+    const list = document.getElementById('cacheRefList');
+    const div = document.createElement('div');
+    div.className = 'ref-item';
+    div.innerHTML = `
+      <input type="text" placeholder="Name" class="ref-name" />
+      <div>
+        <input type="file" accept="image/*" class="ref-img" onchange="previewRefImg(this)" />
+        <img class="img-preview ref-preview" style="display:none; margin-top:6px;" />
+      </div>`;
+    list.appendChild(div);
+  }
+
+  async function cacheReferences() {
+    const spinner = document.getElementById('cacheSpinner');
+    const box     = document.getElementById('cacheResult');
+    spinner.style.display = 'inline-block';
+    box.innerHTML = 'Uploading…';
+
+    const rows     = document.querySelectorAll('#cacheRefList .ref-item');
+    const refFaces = [];
+    for (const row of rows) {
+      const name = row.querySelector('.ref-name').value.trim();
+      const file = row.querySelector('.ref-img').files[0];
+      if (!name || !file) continue;
+      const b64 = await fileToBase64(file);
+      refFaces.push({ name, image: b64 });
+    }
+
+    if (!refFaces.length) {
+      spinner.style.display = 'none';
+      box.innerHTML = '<span class="error">Add at least one name + image.</span>';
+      return;
+    }
+
+    try {
+      const r = await fetch(BASE + '/api/face/cache-references/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference_faces: refFaces })
+      });
+      const d = await r.json();
+      if (d.cache_key) {
+        document.getElementById('cacheKeyInput').value = d.cache_key;
+        box.innerHTML = `<span class="matched">✓ Cached ${d.count} face(s)</span><br/>
+          <span style="color:#94a3b8">cache_key: </span>
+          <span style="color:#fde68a; font-family:monospace">${d.cache_key}</span>
+          <br/><small style="color:#475569">(Auto-filled in the recognize form)</small>`;
+      } else {
+        box.innerHTML = `<pre>${JSON.stringify(d, null, 2)}</pre>`;
+      }
+    } catch(e) {
+      box.innerHTML = `<span class="error">Error: ${e.message}</span>`;
+    } finally {
+      spinner.style.display = 'none';
+    }
+  }
+
+  // ── Face Recognize ────────────────────────────────────────────────────────
+  function toggleRecogMode() {
+    const mode = document.querySelector('input[name="recogMode"]:checked').value;
+    document.getElementById('cacheKeySection').style.display    = mode === 'cache'  ? '' : 'none';
+    document.getElementById('inlineRefSection').style.display   = mode === 'inline' ? '' : 'none';
+  }
+
+  function addInlineRefRow() {
+    const list = document.getElementById('inlineRefList');
+    const div  = document.createElement('div');
+    div.className = 'ref-item';
+    div.innerHTML = `
+      <input type="text" placeholder="Name" class="iref-name" />
+      <input type="file" accept="image/*" class="iref-img" onchange="previewRefImg(this)" />`;
+    list.appendChild(div);
+  }
+
+  async function recognizeFace() {
+    const spinner = document.getElementById('recognizeSpinner');
+    const box     = document.getElementById('recognizeResult');
+    const file    = document.getElementById('capturedImg').files[0];
+
+    if (!file) { box.innerHTML = '<span class="error">Select a captured face image.</span>'; return; }
+
+    spinner.style.display = 'inline-block';
+    box.innerHTML = 'Processing…';
+
+    const capturedB64 = await fileToBase64(file);
+    const mode = document.querySelector('input[name="recogMode"]:checked').value;
+    const body = { image: capturedB64 };
+
+    if (mode === 'cache') {
+      const key = document.getElementById('cacheKeyInput').value.trim();
+      if (!key) {
+        spinner.style.display = 'none';
+        box.innerHTML = '<span class="error">Paste a cache_key or switch to Inline mode.</span>';
+        return;
+      }
+      body.cache_key = key;
+    } else {
+      const rows = document.querySelectorAll('#inlineRefList .ref-item');
+      const refs = [];
+      for (const row of rows) {
+        const name = row.querySelector('.iref-name').value.trim();
+        const f    = row.querySelector('.iref-img').files[0];
+        if (!name || !f) continue;
+        refs.push({ name, image: await fileToBase64(f) });
+      }
+      if (!refs.length) {
+        spinner.style.display = 'none';
+        box.innerHTML = '<span class="error">Add at least one inline reference.</span>';
+        return;
+      }
+      body.reference_faces = refs;
+    }
+
+    try {
+      const r = await fetch(BASE + '/api/face/recognize/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const d = await r.json();
+      if (d.matched) {
+        box.innerHTML = `
+          <div class="matched">✓ Matched: ${d.name}</div>
+          <div style="margin-top:8px; color:#94a3b8">
+            Confidence: <strong style="color:#e2e8f0">${(d.confidence*100).toFixed(1)}%</strong> &nbsp;
+            Distance: <strong style="color:#e2e8f0">${d.distance}</strong> &nbsp;
+            Model: <strong style="color:#e2e8f0">${d.model}</strong>
+          </div>`;
+      } else if (d.error) {
+        box.innerHTML = `<span class="error">Error: ${d.error}</span>`;
+      } else {
+        box.innerHTML = `<div class="no-match">✗ No match found</div>`;
+      }
+    } catch(e) {
+      box.innerHTML = `<span class="error">Error: ${e.message}</span>`;
+    } finally {
+      spinner.style.display = 'none';
+    }
+  }
+
+  // ── Object Detection ──────────────────────────────────────────────────────
+  async function detectObjects() {
+    const spinner = document.getElementById('detectSpinner');
+    const box     = document.getElementById('detectResult');
+    const file    = document.getElementById('detectImg').files[0];
+
+    if (!file) { box.innerHTML = '<span class="error">Select an image.</span>'; return; }
+
+    spinner.style.display = 'inline-block';
+    box.innerHTML = 'Detecting…';
+
+    try {
+      const b64 = await fileToBase64(file);
+      const r   = await fetch(BASE + '/api/detect/objects/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: b64 })
+      });
+      const d = await r.json();
+
+      if (d.success && d.objects && d.objects.length) {
+        const rows = d.objects.map(o => {
+          const conf = o.confidence != null ? `${(o.confidence*100).toFixed(1)}%` : '—';
+          return `<tr>
+            <td style="padding:4px 10px; color:#a5f3fc">${o.label}</td>
+            <td style="padding:4px 10px; color:#fde68a">${conf}</td>
+            <td style="padding:4px 10px; color:#94a3b8">${d.source}</td>
+          </tr>`;
+        }).join('');
+        box.innerHTML = `
+          <div style="color:#4ade80; font-weight:700; margin-bottom:10px;">
+            ✓ ${d.objects.length} object(s) detected
+          </div>
+          <table style="width:100%; border-collapse:collapse;">
+            <thead><tr>
+              <th style="text-align:left; padding:4px 10px; color:#64748b; font-size:.75rem;">LABEL</th>
+              <th style="text-align:left; padding:4px 10px; color:#64748b; font-size:.75rem;">CONFIDENCE</th>
+              <th style="text-align:left; padding:4px 10px; color:#64748b; font-size:.75rem;">SOURCE</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+      } else {
+        box.innerHTML = `<span class="no-match">No objects detected.</span>
+          <pre style="margin-top:8px">${JSON.stringify(d, null, 2)}</pre>`;
+      }
+    } catch(e) {
+      box.innerHTML = `<span class="error">Error: ${e.message}</span>`;
+    } finally {
+      spinner.style.display = 'none';
+    }
+  }
+
+  // ── Utilities ─────────────────────────────────────────────────────────────
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload  = e => {
+        // Strip the data:...;base64, prefix
+        const result = e.target.result;
+        resolve(result.split(',')[1] || result);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function previewImg(input, previewId) {
+    const img = document.getElementById(previewId);
+    if (input.files && input.files[0]) {
+      img.src = URL.createObjectURL(input.files[0]);
+      img.style.display = 'block';
+    }
+  }
+
+  function previewRefImg(input) {
+    const preview = input.closest('.ref-item')
+                         ?.querySelector('.ref-preview, .iref-preview');
+    if (preview && input.files && input.files[0]) {
+      preview.src = URL.createObjectURL(input.files[0]);
+      preview.style.display = 'block';
+    }
+  }
+
+  // Auto health-check on load
+  window.addEventListener('load', checkHealth);
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // REAL-TIME face recognition
+  // ─────────────────────────────────────────────────────────────────────────
+  let rtStream        = null;   // MediaStream
+  let rtIntervalId    = null;   // setInterval handle
+  let rtCacheKeyValue = null;   // active cache_key
+  let rtApiInFlight   = false;  // prevent concurrent requests
+  const RT_INTERVAL   = 2000;  // ms between recognition calls
+
+  // ── Reference cache upload ───────────────────────────────────────────────
+  function rtAddRef() {
+    const div = document.createElement('div');
+    div.className = 'rt-ref-row';
+    div.innerHTML = `
+      <input type="text" placeholder="Name" class="rt-ref-name" />
+      <input type="file" accept="image/*" class="rt-ref-file" onchange="rtPreviewRef(this)" />`;
+    document.getElementById('rtRefList').appendChild(div);
+  }
+
+  function rtPreviewRef(input) { /* preview stub – kept simple */ }
+
+  async function rtCacheRefs() {
+    const box = document.getElementById('rtCacheResult');
+
+    // Check if a key was pasted manually
+    const pasted = document.getElementById('rtCacheKey').value.trim();
+    if (pasted) {
+      rtCacheKeyValue = pasted;
+      box.innerHTML = `<span class="matched">✓ Using pasted cache_key</span><br/>
+        <span style="color:#fde68a; font-family:monospace">${pasted}</span>`;
+      return;
+    }
+
+    // Build reference list from uploaded files
+    const rows = document.querySelectorAll('#rtRefList .rt-ref-row');
+    const refs = [];
+    for (const row of rows) {
+      const name = row.querySelector('.rt-ref-name').value.trim();
+      const file = row.querySelector('.rt-ref-file').files[0];
+      if (!name || !file) continue;
+      refs.push({ name, image: await fileToBase64(file) });
+    }
+    if (!refs.length) {
+      box.innerHTML = '<span class="error">Add at least one name + image, or paste a cache_key.</span>';
+      return;
+    }
+
+    box.innerHTML = 'Uploading references…';
+    try {
+      const r = await fetch(BASE + '/api/face/cache-references/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference_faces: refs })
+      });
+      const d = await r.json();
+      if (d.cache_key) {
+        rtCacheKeyValue = d.cache_key;
+        document.getElementById('rtCacheKey').value = d.cache_key;
+        box.innerHTML = `<span class="matched">✓ Cached ${d.count} face(s)</span><br/>
+          <span style="color:#94a3b8">cache_key: </span>
+          <span style="color:#fde68a; font-family:monospace">${d.cache_key}</span>`;
+      } else {
+        box.innerHTML = `<pre>${JSON.stringify(d,null,2)}</pre>`;
+      }
+    } catch(e) {
+      box.innerHTML = `<span class="error">Error: ${e.message}</span>`;
+    }
+  }
+
+  // ── Camera start / stop ──────────────────────────────────────────────────
+  async function rtStart() {
+    if (!rtCacheKeyValue) {
+      document.getElementById('rtCacheResult').innerHTML =
+        '<span class="error">Upload &amp; Cache references first.</span>';
+      return;
+    }
+    try {
+      rtStream = await navigator.mediaDevices.getUserMedia(
+        { video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+      const video = document.getElementById('rtVideo');
+      video.srcObject = rtStream;
+      await video.play();
+
+      document.getElementById('rtStartBtn').disabled = true;
+      document.getElementById('rtStopBtn').disabled  = false;
+      document.getElementById('rtBadge').textContent  = 'LIVE';
+      document.getElementById('rtBadge').className   = 'rt-badge live';
+      setRtOverlay('scanning', 'Scanning…');
+      setRtStatus('Running – sending a frame every 2 s');
+
+      rtIntervalId = setInterval(rtSendFrame, RT_INTERVAL);
+    } catch(e) {
+      setRtStatus('Camera error: ' + e.message);
+    }
+  }
+
+  function rtStop() {
+    clearInterval(rtIntervalId);
+    rtIntervalId = null;
+    if (rtStream) { rtStream.getTracks().forEach(t => t.stop()); rtStream = null; }
+    const video = document.getElementById('rtVideo');
+    video.srcObject = null;
+    document.getElementById('rtStartBtn').disabled = false;
+    document.getElementById('rtStopBtn').disabled  = true;
+    document.getElementById('rtBadge').textContent  = 'IDLE';
+    document.getElementById('rtBadge').className   = 'rt-badge';
+    setRtOverlay('scanning', 'Camera off');
+    setRtStatus('');
+  }
+
+  // ── Per-frame capture & API call ─────────────────────────────────────────
+  async function rtSendFrame() {
+    if (rtApiInFlight) return;
+    const video  = document.getElementById('rtVideo');
+    const canvas = document.getElementById('rtCanvas');
+    if (!video.videoWidth) return;
+
+    // Draw current frame to hidden canvas
+    canvas.width  = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+
+    // Try browser FaceDetector API (Chrome/Edge); fall back to full frame
+    let faceB64 = null;
+    if (window.FaceDetector) {
+      try {
+        const fd    = new FaceDetector({ fastMode: true });
+        const faces = await fd.detect(canvas);
+        if (faces.length > 0) {
+          const b = faces[0].boundingBox;
+          const pad = 20;
+          const fx = Math.max(0, b.x - pad);
+          const fy = Math.max(0, b.y - pad);
+          const fw = Math.min(canvas.width  - fx, b.width  + pad * 2);
+          const fh = Math.min(canvas.height - fy, b.height + pad * 2);
+          const faceCanvas = document.createElement('canvas');
+          faceCanvas.width  = fw;
+          faceCanvas.height = fh;
+          faceCanvas.getContext('2d').drawImage(canvas, fx, fy, fw, fh, 0, 0, fw, fh);
+          faceB64 = faceCanvas.toDataURL('image/jpeg', 0.75).split(',')[1];
+        } else {
+          setRtOverlay('scanning', 'No face detected');
+          return;   // no face in frame – skip
+        }
+      } catch(_) {
+        faceB64 = canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
+      }
+    } else {
+      // Fallback: send full frame (server-side deepface will detect)
+      faceB64 = canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
+    }
+
+    rtApiInFlight = true;
+    document.getElementById('rtSpinner').style.display = 'inline-block';
+
+    try {
+      const r = await fetch(BASE + '/api/face/recognize/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: faceB64, cache_key: rtCacheKeyValue })
+      });
+      const d = await r.json();
+
+      if (d.matched) {
+        const conf = (d.confidence * 100).toFixed(0);
+        setRtOverlay('name', `${d.name}  (${conf}%)`);
+        document.getElementById('rtResult').innerHTML =
+          `<div class="matched">✓ ${d.name}</div>
+           <div style="color:#94a3b8; margin-top:6px">
+             Confidence <strong style="color:#e2e8f0">${conf}%</strong> &nbsp;
+             Distance <strong style="color:#e2e8f0">${d.distance}</strong>
+           </div>`;
+      } else if (d.error) {
+        setRtOverlay('scanning', 'Error');
+        document.getElementById('rtResult').innerHTML =
+          `<span class="error">${d.error}</span>`;
+      } else {
+        setRtOverlay('nomatch', 'No match');
+        document.getElementById('rtResult').innerHTML =
+          `<div class="no-match">✗ No match found</div>`;
+      }
+    } catch(e) {
+      setRtOverlay('scanning', 'API error');
+    } finally {
+      rtApiInFlight = false;
+      document.getElementById('rtSpinner').style.display = 'none';
+    }
+  }
+
+  function setRtOverlay(type, text) {
+    const el = document.getElementById('rtOverlay');
+    const cls = type === 'name' ? 'rt-name' : type === 'nomatch' ? 'rt-nomatch' : 'rt-scanning';
+    el.innerHTML = `<span class="${cls}">${text}</span>`;
+  }
+
+  function setRtStatus(msg) {
+    document.getElementById('rtStatusMsg').textContent = msg;
+  }
+</script>
+</body>
+</html>

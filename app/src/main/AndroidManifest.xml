@@ -1,0 +1,48 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- ========================= -->
+    <!-- PERMISSIONS -->
+    <!-- ========================= -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
+    <uses-feature android:name="android.hardware.camera" android:required="true"/>
+
+    <!-- ========================= -->
+    <!-- APPLICATION -->
+    <!-- ========================= -->
+    <application
+        android:allowBackup="true"
+        android:label="EchoVision"
+        android:theme="@style/Theme.EchoVision"
+        android:usesCleartextTraffic="true">
+
+        <!-- MAIN ENTRY -->
+        <activity android:name=".Splashactivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+
+        <!-- CORE -->
+        <activity android:name=".ChooseActivity"/>
+        <activity android:name=".Speech_Cameraopen_objectdetection"/>
+
+        <!-- AUTH -->
+        <activity android:name=".Family_member_login"/>
+        <activity android:name=".Family_member_register"/>
+        <activity android:name=".Userhome"/>
+        <activity android:name=".Userprofile"/>
+        <activity android:name=".Userupload"/>
+        <activity android:name=".Useruploadlistpage"/>
+
+        <!-- OPTIONAL -->
+        <activity android:name=".MainActivity"/>
+        <activity android:name=".LoginActivity"/>
+        <activity android:name=".RegistrationActivity"/>
+
+    </application>
+
+</manifest>
